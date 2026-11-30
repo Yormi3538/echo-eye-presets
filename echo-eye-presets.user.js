@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Echo Eye Presets
 // @namespace    https://www.bondageprojects.com/
-// @version      0.3.10
+// @version      0.3.11
 // @description  Save/load ECHO eye packs with Extensions menu, blink and chat buttons
 // @author       local
 // @match        https://bondageprojects.elementfx.com/*
@@ -19,7 +19,8 @@
 
 /* global Player, ServerIsConnected, ServerSocket, ServerPlayerExtensionSettingsSync,
           AssetGroupGet, AssetGet, InventoryGet, InventoryWear, InventoryRemove,
-          CharacterRefresh, CharacterSetFacialExpression,
+          CharacterAppearanceSetItem, CharacterRefresh, CharacterLoadCanvas,
+          CharacterSetFacialExpression, ServerPlayerAppearanceSync,
           ChatRoomCharacterItemUpdate, ChatRoomCharacterUpdate,
           ChatRoomSendLocal, CommandCombine, ElementValue, CurrentScreen,
           DrawButton, DrawText, DrawCharacter,
@@ -33,7 +34,7 @@
 
   var MOD_NAME = "Echo Eye Presets";
   var MOD_SHORT = "EEP";
-  var MOD_VERSION = "0.3.10";
+  var MOD_VERSION = "0.3.11";
   var EXT_KEY = "EchoEyePresets";
   var CMD_TAG = "eyes";
 
@@ -678,34 +679,64 @@
     notify(t("packRemoved", removed));
   }
 
+  /**
+   * Equip one ECHO eye slot locally without mid-apply refresh/sync.
+   * InventoryWear(Refresh=true) redraws before Property is restored — that left the
+   * second eye on a default “looking down” layer after R134 canvas/sync changes.
+   */
   function applyEye(groupName, slot) {
     if (!slot || !slot.name) {
-      InventoryRemove(Player, groupName);
+      if (typeof InventoryRemove === "function") {
+        InventoryRemove(Player, groupName, false);
+      }
       return;
     }
-    var item = InventoryWear(Player, slot.name, groupName, cloneColor(slot.color));
+    var color = cloneColor(slot.color);
+    var item = null;
+    var asset =
+      typeof AssetGet === "function"
+        ? AssetGet(Player.AssetFamily || "Female3DCG", groupName, slot.name)
+        : null;
+    if (asset && typeof CharacterAppearanceSetItem === "function") {
+      // Avoid InventoryWear ExpressionTrigger + default Refresh=true
+      item = CharacterAppearanceSetItem(Player, groupName, asset, color);
+    } else if (typeof InventoryWear === "function") {
+      item = InventoryWear(Player, slot.name, groupName, color, null, null, null, false);
+    }
     if (item) {
       item.Property = slot.property ? cloneJson(slot.property) : {};
     }
   }
 
   /**
-   * Sync ECHO eye items.
-   * light=true: only item updates — full ChatRoomCharacterUpdate resets Eyes expression
-   * and was causing: standard → squint → standard.
+   * Redraw once, then push both eyes together.
+   * light=true: room item/appearance sync without forcing a DB appearance write.
    */
   function refreshEyes(light) {
-    var i;
-    for (i = 0; i < EYE_GROUPS.length; i++) {
-      if (typeof ChatRoomCharacterItemUpdate === "function" && CurrentScreen === "ChatRoom") {
-        ChatRoomCharacterItemUpdate(Player, EYE_GROUPS[i]);
-      }
+    if (typeof CharacterRefresh === "function") {
+      CharacterRefresh(Player, false, false);
+    } else if (typeof CharacterLoadCanvas === "function") {
+      CharacterLoadCanvas(Player);
     }
-    if (light) return;
-    if (CurrentScreen === "ChatRoom" && typeof ChatRoomCharacterUpdate === "function") {
-      ChatRoomCharacterUpdate(Player);
-    } else if (typeof CharacterRefresh === "function") {
-      CharacterRefresh(Player, false);
+
+    if (CurrentScreen === "ChatRoom") {
+      // One full appearance packet = both Luzi slots in the same update
+      if (typeof ChatRoomCharacterUpdate === "function") {
+        ChatRoomCharacterUpdate(Player);
+      } else if (typeof ChatRoomCharacterItemUpdate === "function") {
+        var i;
+        for (i = 0; i < EYE_GROUPS.length; i++) {
+          ChatRoomCharacterItemUpdate(Player, EYE_GROUPS[i]);
+        }
+      }
+      if (!light && typeof ServerPlayerAppearanceSync === "function") {
+        ServerPlayerAppearanceSync();
+      }
+      return;
+    }
+
+    if (!light && typeof ServerPlayerAppearanceSync === "function") {
+      ServerPlayerAppearanceSync();
     }
   }
 
