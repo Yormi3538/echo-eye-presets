@@ -2,9 +2,10 @@
 
 A Bondage Club userscript that saves and loads **ECHO Clothing Ext** eye looks (left / right Luzi eye slots) as named presets, grouped into **packs** (for example “red eyes”, “blue eyes”). Switch looks from a draggable chat dropdown or from the Extensions settings screen. An optional **Color** toggle applies preset colors or only the eye look/position.
 
-**Current version:** `0.3.17`  
+**Current version:** `0.3.18`  
 **Chat command:** `/eyes`  
 **Settings path:** Preferences → Extensions → **Echo Eye Presets**  
+**Extensions icon:** [`images/eep-eyes.png`](https://raw.githubusercontent.com/yormi3538/echo-eye-presets/main/images/eep-eyes.png)
 
 ---
 
@@ -33,7 +34,7 @@ https://raw.githubusercontent.com/yormi3538/echo-eye-presets/main/echo-eye-prese
 3. Tampermonkey will open the install page — click **Install**.
 4. Refresh Bondage Club (or log in again).
 5. You should see a local chat message like:  
-   `v0.3.17 ready. Menu: Extensions → Echo Eye Presets · /eyes help`
+   `v0.3.18 ready. Menu: Extensions → Echo Eye Presets · /eyes help`
 
 ### Option B — Install from a local file
 
@@ -210,6 +211,8 @@ The Tampermonkey script matches:
 - `https://www.bondageprojects.elementfx.com/*`
 - `https://bondage-europe.com/*`
 - `https://www.bondage-europe.com/*`
+- `https://bondageeurope.com/*`
+- `https://www.bondageeurope.com/*`
 - `https://www.bondage-asia.com/*`
 - Localhost (any port) via `@include` regex for development
 
@@ -240,7 +243,7 @@ The Tampermonkey script matches:
 | Dropdown opens over chat | Drag the **E** button left; adaptive open should flip left when past mid-screen. |
 | Extensions icon empty / missing | Allow access to GitHub raw (`raw.githubusercontent.com`); icon path is `images/eep-eyes.png`. |
 | bcModSdk failed | Allow CDN access (`cdn.jsdelivr.net` / `unpkg.com`), or check network/adblock. |
-| Script shows wrong version | Ensure `// @version` and internal `MOD_VERSION` match (both should be `0.3.17` / `0.3.17-electron` for this release). |
+| Script shows wrong version | Ensure `// @version` and internal `MOD_VERSION` match (both should be `0.3.18` / `0.3.18-electron` for this release). |
 
 Open the browser console (F12) and look for `[EEP]` log lines for more detail.
 
@@ -250,6 +253,7 @@ Open the browser console (F12) and look for `[EEP]` log lines for more detail.
 
 | Version | Highlights |
 |---|---|
+| **0.3.18** | `@match` for `bondageeurope.com` / `www.bondageeurope.com`. |
 | **0.3.17** | Extensions menu icon from GitHub `images/eep-eyes.png`. |
 | **0.3.12** | Removed **Blink**; added **Color: ON/OFF** (preset colors vs look/position only). |
 | **0.3.11** | Fix broken right ECHO eye after R134: wear both eyes with `Refresh=false`, then one `ChatRoomCharacterUpdate`. |
