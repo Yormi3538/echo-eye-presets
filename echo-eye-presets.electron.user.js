@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Echo Eye Presets
 // @namespace    https://www.bondageprojects.com/
-// @version      0.3.11-electron
+// @version      0.3.17-electron
 // @description  Echo eye packs for Electron Bondage Club (no Tampermonkey @require)
 // @author       local
 // @match        https://*.bondageprojects.elementfx.com/R*/*
@@ -17,7 +17,7 @@
 /* global Player, ServerIsConnected, ServerSocket, ServerPlayerExtensionSettingsSync,
           AssetGroupGet, AssetGet, InventoryGet, InventoryWear, InventoryRemove,
           CharacterAppearanceSetItem, CharacterRefresh, CharacterLoadCanvas,
-          CharacterSetFacialExpression, ServerPlayerAppearanceSync,
+          ServerPlayerAppearanceSync,
           ChatRoomCharacterItemUpdate, ChatRoomCharacterUpdate,
           ChatRoomSendLocal, CommandCombine, ElementValue, CurrentScreen,
           DrawButton, DrawText, DrawCharacter,
@@ -31,15 +31,16 @@
 
   var MOD_NAME = "Echo Eye Presets";
   var MOD_SHORT = "EEP";
-  var MOD_VERSION = "0.3.11-electron";
+  var MOD_VERSION = "0.3.17-electron";
   var EXT_KEY = "EchoEyePresets";
   var CMD_TAG = "eyes";
+  /** Extensions menu button icon (GitHub). */
+  var MOD_ICON =
+    "https://raw.githubusercontent.com/yormi3538/echo-eye-presets/main/images/eep-eyes.png";
 
   var EYE_LEFT = "左眼_Luzi";
   var EYE_RIGHT = "右眼_Luzi";
   var EYE_GROUPS = [EYE_LEFT, EYE_RIGHT];
-  /** BC Eyes expression used for blink flash (closed lids). */
-  var BLINK_EXPRESSION = "Closed";
 
   var DEFAULT_PRESET_COUNT = 2;
   var MIN_PRESETS = 1;
@@ -47,7 +48,6 @@
   var MIN_PACKS = 1;
   var MAX_PACKS = 12;
   var PRESETS_PER_PAGE = 4;
-  var DEFAULT_BLINK_MS = 100;
 
   var MSG_STYLE =
     "background-color:#1a1a2e;color:#EEEEEE;padding:4px 8px;border-left:3px solid #e94560;";
@@ -82,7 +82,7 @@
       statusButtons: "Кнопки: {0}",
       statusPack: "Пак: «{0}» ({1}/{2})",
       statusCount: "Пресеттов: {0}",
-      statusBlink: "Blink: {0} ({1} ms)",
+      statusColors: "Цвет из пресета: {0}",
       statusLine: "#{0} «{1}»: {2}",
       statusCurrent: "Сейчас: L={0} | R={1}",
       helpIntro: "v{0} — пресеты глаз ECHO (паки).",
@@ -110,10 +110,9 @@
       addPack: "+ Пак",
       removePack: "− Пак",
       renamePack: "Имя пака",
-      blinkOn: "Blink: ВКЛ",
-      blinkOff: "Blink: ВЫКЛ",
-      blinkStatus: "Blink: {0} ({1} ms)",
-      blinkDelayPrompt: "Задержка blink (мс):",
+      colorsOn: "Цвет: ВКЛ",
+      colorsOff: "Цвет: ВЫКЛ",
+      colorsStatus: "Цвет из пресета: {0}",
       tipButtons: "Кнопки пресетов в чате",
       tipAdd: "Добавить слот пресета",
       tipRemove: "Удалить последний слот",
@@ -125,8 +124,7 @@
       tipAddPack: "Добавить пак глаз",
       tipRemovePack: "Удалить текущий пак",
       tipRenamePack: "Переименовать пак",
-      tipBlink: "Blink выражения при смене в чате",
-      tipBlinkDelay: "Задать задержку blink",
+      tipColors: "ВКЛ — цвет из пресета; ВЫКЛ — только взгляд/позиция",
       tipRename: "Переименовать пресет #{0}",
       tipSave: "Сохранить текущие глаза в #{0}",
       tipLoad: "Загрузить пресет #{0}",
@@ -187,7 +185,7 @@
       statusButtons: "Buttons: {0}",
       statusPack: "Pack: “{0}” ({1}/{2})",
       statusCount: "Presets: {0}",
-      statusBlink: "Blink: {0} ({1} ms)",
+      statusColors: "Preset colors: {0}",
       statusLine: "#{0} “{1}”: {2}",
       statusCurrent: "Now: L={0} | R={1}",
       helpIntro: "v{0} — ECHO eye presets (packs).",
@@ -215,10 +213,9 @@
       addPack: "+ Pack",
       removePack: "− Pack",
       renamePack: "Pack name",
-      blinkOn: "Blink: ON",
-      blinkOff: "Blink: OFF",
-      blinkStatus: "Blink: {0} ({1} ms)",
-      blinkDelayPrompt: "Blink delay (ms):",
+      colorsOn: "Color: ON",
+      colorsOff: "Color: OFF",
+      colorsStatus: "Preset colors: {0}",
       tipButtons: "Toggle chatroom preset buttons",
       tipAdd: "Add preset slot",
       tipRemove: "Remove last preset slot",
@@ -230,8 +227,7 @@
       tipAddPack: "Add eye pack",
       tipRemovePack: "Remove current pack",
       tipRenamePack: "Rename pack",
-      tipBlink: "Expression blink when switching in chat",
-      tipBlinkDelay: "Set blink delay",
+      tipColors: "ON — apply preset colors; OFF — only eye look/position",
       tipRename: "Rename preset #{0}",
       tipSave: "Save current eyes to #{0}",
       tipLoad: "Load preset #{0}",
@@ -269,7 +265,6 @@
 
   var prefStatus = "";
   var prefPage = 0;
-  var blinkTimer = null;
 
   function getLang() {
     try {
@@ -438,8 +433,7 @@
       buttonY: null,
       activePackId: 1,
       packCount: 1,
-      blinkEnable: true,
-      blinkDelayMs: DEFAULT_BLINK_MS,
+      applyColors: true,
       dropdownHideOnClick: true,
       packs: { 1: makePack("") },
     };
@@ -503,12 +497,11 @@
     if (typeof s.buttonsEnable !== "boolean") s.buttonsEnable = true;
     if (s.buttonX != null && typeof s.buttonX !== "number") s.buttonX = null;
     if (s.buttonY != null && typeof s.buttonY !== "number") s.buttonY = null;
-    if (typeof s.blinkEnable !== "boolean") s.blinkEnable = true;
+    if (typeof s.applyColors !== "boolean") s.applyColors = true;
     if (typeof s.dropdownHideOnClick !== "boolean") s.dropdownHideOnClick = true;
-    var delay = parseInt(s.blinkDelayMs, 10);
-    if (isNaN(delay) || delay < 0) delay = DEFAULT_BLINK_MS;
-    if (delay > 2000) delay = 2000;
-    s.blinkDelayMs = delay;
+    // Drop legacy blink settings if present
+    delete s.blinkEnable;
+    delete s.blinkDelayMs;
 
     migrateToPacks(s);
     if (!s.packs || typeof s.packs !== "object") s.packs = { 1: makePack("") };
@@ -710,19 +703,32 @@
     notify(t("packRemoved", removed));
   }
 
+  /** Current worn eye color, or Default if the slot is empty. */
+  function currentEyeColor(groupName) {
+    try {
+      var worn = InventoryGet(Player, groupName);
+      if (worn && worn.Color != null) return cloneColor(worn.Color);
+    } catch (e) {
+      /* ignore */
+    }
+    return "Default";
+  }
+
   /**
    * Equip one ECHO eye slot locally without mid-apply refresh/sync.
    * InventoryWear(Refresh=true) redraws before Property is restored — that left the
    * second eye on a default “looking down” layer after R134 canvas/sync changes.
+   * @param {boolean} [applyColor=true] — false keeps the currently worn color
    */
-  function applyEye(groupName, slot) {
+  function applyEye(groupName, slot, applyColor) {
     if (!slot || !slot.name) {
       if (typeof InventoryRemove === "function") {
         InventoryRemove(Player, groupName, false);
       }
       return;
     }
-    var color = cloneColor(slot.color);
+    var color =
+      applyColor === false ? currentEyeColor(groupName) : cloneColor(slot.color);
     var item = null;
     var asset =
       typeof AssetGet === "function"
@@ -736,6 +742,9 @@
     }
     if (item) {
       item.Property = slot.property ? cloneJson(slot.property) : {};
+      if (applyColor === false) {
+        item.Color = color;
+      }
     }
   }
 
@@ -771,49 +780,10 @@
     }
   }
 
-  /** Read current Eyes/Eyes2 expression name, or null for default. */
-  function readEyeExpression(group) {
-    try {
-      var item = InventoryGet(Player, group);
-      if (item && item.Property && typeof item.Property.Expression === "string") {
-        if (item.Property.Expression) return item.Property.Expression;
-      }
-    } catch (e) {
-      /* ignore */
-    }
-    try {
-      if (Player && Player.ActiveExpression) {
-        var ae = Player.ActiveExpression[group];
-        if (typeof ae === "string" && ae) return ae;
-      }
-    } catch (e2) {
-      /* ignore */
-    }
-    return null;
-  }
-
-  /** Only facial expression — do not refresh appearance/items. */
-  function setEyeExpression(group, expression) {
-    var value = expression == null || expression === "" ? null : expression;
-    if (typeof CharacterSetFacialExpression === "function") {
-      CharacterSetFacialExpression(Player, group, value);
-      return;
-    }
-    try {
-      var item = InventoryGet(Player, group);
-      if (item) {
-        if (!item.Property) item.Property = {};
-        if (value == null) delete item.Property.Expression;
-        else item.Property.Expression = value;
-      }
-    } catch (e) {
-      /* ignore */
-    }
-  }
-
-  function applyPresetEyes(preset, light) {
-    applyEye(EYE_LEFT, preset.left);
-    applyEye(EYE_RIGHT, preset.right);
+  function applyPresetEyes(preset, light, applyColor) {
+    var useColor = applyColor !== false;
+    applyEye(EYE_LEFT, preset.left, useColor);
+    applyEye(EYE_RIGHT, preset.right, useColor);
     refreshEyes(!!light);
   }
 
@@ -871,54 +841,18 @@
       return false;
     }
 
-    var useBlink = !!quiet && s.blinkEnable;
-    // Capture expression BEFORE touching anything (e.g. squint)
-    var prevEyes = readEyeExpression("Eyes");
-    var prevEyes2 = readEyeExpression("Eyes2");
-
-    // 1) Gaze change first, keep current expression (light sync — no full CharUpdate)
-    applyPresetEyes(preset, true);
-
-    if (!useBlink) {
-      // Full sync when not blinking
-      refreshEyes(false);
-      if (!quiet) {
-        notify(
-          t(
-            "loaded",
-            getPresetName(n),
-            describeSlot(preset.left),
-            describeSlot(preset.right)
-          ),
-          true
-        );
-      }
-      return true;
+    applyPresetEyes(preset, false, s.applyColors !== false);
+    if (!quiet) {
+      notify(
+        t(
+          "loaded",
+          getPresetName(n),
+          describeSlot(preset.left),
+          describeSlot(preset.right)
+        ),
+        true
+      );
     }
-
-    // Target sequence:
-    //   look new direction (keep expression) → Closed (blink) → restore expression
-    // Must NOT call applyPresetEyes after restoring expression.
-    var delay = Math.max(16, s.blinkDelayMs || DEFAULT_BLINK_MS);
-
-    if (blinkTimer) {
-      clearTimeout(blinkTimer);
-      blinkTimer = null;
-    }
-
-    blinkTimer = setTimeout(function () {
-      // 2) Closed lids (menu: soft closed eyes)
-      setEyeExpression("Eyes", BLINK_EXPRESSION);
-      setEyeExpression("Eyes2", BLINK_EXPRESSION);
-
-      blinkTimer = setTimeout(function () {
-        blinkTimer = null;
-        // 3) Restore original expression — last step, no eye re-apply after this
-        setEyeExpression("Eyes", prevEyes);
-        setEyeExpression("Eyes2", prevEyes2);
-      }, delay);
-    }, delay);
-
     return true;
   }
 
@@ -1041,18 +975,6 @@
     swapPresets(n, b, false);
   }
 
-  function promptBlinkDelay() {
-    var s = ensureSettings();
-    var next = window.prompt(t("blinkDelayPrompt"), String(s.blinkDelayMs));
-    if (next == null) return;
-    var n = parseInt(next, 10);
-    if (isNaN(n) || n < 0) n = DEFAULT_BLINK_MS;
-    if (n > 2000) n = 2000;
-    s.blinkDelayMs = n;
-    saveSettings();
-    prefStatus = t("blinkStatus", s.blinkEnable ? t("on") : t("off"), s.blinkDelayMs);
-  }
-
   function getSubcommands() {
     var n = getPresetCount();
     var list = ["help", "status", "buttons", "add", "remove", "swap", "moveup", "movedown", "delete"];
@@ -1073,7 +995,7 @@
       t("statusButtons", s.buttonsEnable ? "ON" : "OFF"),
       t("statusPack", getActivePackName(), s.activePackId, s.packCount),
       t("statusCount", n),
-      t("statusBlink", s.blinkEnable ? "ON" : "OFF", s.blinkDelayMs),
+      t("statusColors", s.applyColors !== false ? t("on") : t("off")),
       t(
         "hideOnClickStatus",
         s.dropdownHideOnClick !== false ? t("on") : t("off")
@@ -1581,14 +1503,13 @@
     DrawButton(
       1010,
       165,
-      160,
+      270,
       45,
-      s.blinkEnable ? t("blinkOn") : t("blinkOff"),
-      s.blinkEnable ? "#5FBD7A" : "#AAAAAA",
+      s.applyColors !== false ? t("colorsOn") : t("colorsOff"),
+      s.applyColors !== false ? "#5FBD7A" : "#AAAAAA",
       "",
-      t("tipBlink")
+      t("tipColors")
     );
-    DrawButton(1180, 165, 100, 45, s.blinkDelayMs + "ms", "White", "", t("tipBlinkDelay"));
 
     // Toggle chat buttons / preset slots / reset
     DrawButton(
@@ -1701,14 +1622,10 @@
       removePack();
       return;
     }
-    if (hit(1010, 165, 160, 45)) {
-      s.blinkEnable = !s.blinkEnable;
+    if (hit(1010, 165, 270, 45)) {
+      s.applyColors = !(s.applyColors !== false);
       saveSettings();
-      prefStatus = t("blinkStatus", s.blinkEnable ? t("on") : t("off"), s.blinkDelayMs);
-      return;
-    }
-    if (hit(1180, 165, 100, 45)) {
-      promptBlinkDelay();
+      prefStatus = t("colorsStatus", s.applyColors !== false ? t("on") : t("off"));
       return;
     }
 
@@ -1810,7 +1727,7 @@
         Name: function () {
           return MOD_NAME;
         },
-        Image: "Icons/Character.png",
+        Image: MOD_ICON,
         load: prefLoad,
         run: prefRun,
         click: prefClick,
