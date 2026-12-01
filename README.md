@@ -1,10 +1,11 @@
 # Echo Eye Presets (EEP) for Bondage Club
 
-A Bondage Club userscript that saves and loads **ECHO Clothing Ext** eye looks (left / right Luzi eye slots) as named presets, grouped into **packs** (for example “red eyes”, “blue eyes”). Switch looks from a draggable chat dropdown or from the Extensions settings screen, with an optional **blink** animation when changing presets in chat.
+A Bondage Club userscript that saves and loads **ECHO Clothing Ext** eye looks (left / right Luzi eye slots) as named presets, grouped into **packs** (for example “red eyes”, “blue eyes”). Switch looks from a draggable chat dropdown or from the Extensions settings screen. An optional **Color** toggle applies preset colors or only the eye look/position.
 
-**Current version:** `0.3.10`  
+**Current version:** `0.3.17`  
 **Chat command:** `/eyes`  
-**Settings path:** Preferences → Extensions → **Echo Eye Presets**
+**Settings path:** Preferences → Extensions → **Echo Eye Presets**  
+**Extensions icon:** [`images/eep-eyes.png`](https://raw.githubusercontent.com/yormi3538/echo-eye-presets/main/images/eep-eyes.png)
 
 ---
 
@@ -33,7 +34,7 @@ https://raw.githubusercontent.com/yormi3538/echo-eye-presets/main/echo-eye-prese
 3. Tampermonkey will open the install page — click **Install**.
 4. Refresh Bondage Club (or log in again).
 5. You should see a local chat message like:  
-   `v0.3.10 ready. Menu: Extensions → Echo Eye Presets · /eyes help`
+   `v0.3.17 ready. Menu: Extensions → Echo Eye Presets · /eyes help`
 
 ### Option B — Install from a local file
 
@@ -87,23 +88,18 @@ In a chat room, if chat buttons are enabled:
 - A small **E▼ / E▲** button appears (default under the BCAR-style button stack, or a custom saved position).
 - **Click** — open/close the list of presets from the **active pack** (named rows).
 - **Drag** — move the button; position is saved across sessions.
-- Click a preset row — **load** that look (with blink, if enabled).
+- Click a preset row — **load** that look (respecting the **Color** toggle).
 - **Hide on click** (settings, default **ON**) — close the list after picking a preset or when clicking outside it. When **OFF**, the list stays open until you click **E▼ / E▲** again.
 - **Adaptive open direction** — if the button is on the right side of the free area (toward chat) or would overflow the screen, the list opens **to the left**; near the bottom edge it also opens **upward**.
 
 Empty presets are shown in white; saved ones are highlighted in green.
 
-### Blink animation
+### Color toggle
 
-When you pick a preset from the **chat dropdown** (and Blink is ON):
+In Extensions settings:
 
-1. The ECHO eye look is applied first (gaze / style change).
-2. After the configured delay, facial expression is set to **`Closed`** (BC Eyes expression — soft closed lids).
-3. After the same delay again, the previous Eyes / Eyes2 expression is restored.
-
-Loading from the settings screen or via `/eyes eyeloadN` does **not** run the blink (instant apply).
-
-Blink delay is adjustable in settings (default **100 ms**; range effectively 0–2000 ms).
+- **Color: ON** (default) — loading a preset applies the **asset, look/position (`Property`), and colors** stored in that preset.
+- **Color: OFF** — loading a preset changes only the **look/position** (asset + `Property`); the **currently worn eye colors** are kept.
 
 ### Language
 
@@ -127,8 +123,7 @@ The choice is stored in extension settings.
 | `<` `>` | Switch active pack |
 | **Pack name** | Rename the current pack |
 | **+ Pack** / **− Pack** | Add a pack / remove the current pack |
-| **Blink: ON/OFF** | Toggle blink on dropdown load |
-| **`Nms`** | Prompt to set blink delay in milliseconds |
+| **Color: ON/OFF** | Apply preset colors, or only eye look/position |
 
 ### Buttons / slots row
 
@@ -147,7 +142,7 @@ The choice is stored in extension settings.
 |---|---|
 | **Name** | Rename a look |
 | **Save** | Snapshot current left/right ECHO eyes into this slot (asset, colors, **Layering** / `Property`) |
-| **Load** | Apply this slot (no blink) |
+| **Load** | Apply this slot (respects Color toggle) |
 | **Clear** | Clear saved eye data (keeps the name and slot) |
 | **Del** | Delete this slot and shift following presets down |
 | **↑** / **↓** | Move this preset one slot up or down (swap with neighbor) |
@@ -184,12 +179,12 @@ Type in chat (autocomplete is supported):
 | Command | Description |
 |---|---|
 | `/eyes help` | Show help |
-| `/eyes status` | Buttons, active pack, blink, all presets, current eyes |
+| `/eyes status` | Buttons, active pack, color mode, all presets, current eyes |
 | `/eyes buttons` | Toggle chat dropdown on/off |
 | `/eyes add` | Add a preset slot to the active pack |
 | `/eyes remove` | Remove the last preset slot |
 | `/eyes eyeN` | Save current eyes to preset **N** |
-| `/eyes eyeloadN` | Load preset **N** (no blink) |
+| `/eyes eyeloadN` | Load preset **N** |
 | `/eyes eyeclearN` | Clear preset **N** (keep name) |
 | `/eyes delete N` | Delete preset slot **N** (renumber following slots) |
 | `/eyes swap A B` | Swap presets **A** and **B** in the active pack |
@@ -225,9 +220,10 @@ The Tampermonkey script matches:
 
 - Settings are stored in Bondage Club **`Player.ExtensionSettings.EchoEyePresets`** and synced with the usual club extension settings sync when available.
 - Presets store, for left/right ECHO slots: asset name, layer colors, description, and full **`Property`** (including **LayeringAsset** move/resize/rotate/priority).
-- Packs, language, blink options, and dropdown button position are stored in the same settings object.
+- Packs, language, **Color** / **Hide** toggles, and dropdown button position are stored in the same settings object.
 - Older single-list saves are **auto-migrated** into pack #1 on first load after the packs update.
 - Nothing is uploaded to a third-party server by this mod beyond normal BC extension sync.
+- The Extensions menu icon is loaded from this repository: `images/eep-eyes.png` (GitHub raw URL).
 
 ---
 
@@ -239,12 +235,13 @@ The Tampermonkey script matches:
 | Tampermonkey “Bad pattern localhost:*” | Update to **0.3.6+** (uses `@include` regex for localhost). |
 | “ECHO Clothing Ext not loaded” | Install/enable ECHO (or the mod that adds `左眼_Luzi` / `右眼_Luzi`), then reload. |
 | Dropdown missing in chat | Open settings → enable **Buttons**; check you are in a chat room. |
-| Blink feels wrong / expression stuck | Adjust blink delay; ensure Blink is ON only for dropdown use; load from settings to apply without blink. |
+| Right ECHO eye looks down after load | Fixed in **0.3.11+** (apply both eyes without mid-refresh, one room sync). Re-save the preset if it was saved while broken. |
 | Pack list empty after update | Should auto-migrate; if not, re-save presets. Check `/eyes status`. |
 | Want slot 12 first in the list | Use **↔** / `/eyes swap 12 1`, or **↑** repeatedly. |
 | Dropdown opens over chat | Drag the **E** button left; adaptive open should flip left when past mid-screen. |
+| Extensions icon empty / missing | Allow access to GitHub raw (`raw.githubusercontent.com`); icon path is `images/eep-eyes.png`. |
 | bcModSdk failed | Allow CDN access (`cdn.jsdelivr.net` / `unpkg.com`), or check network/adblock. |
-| Script shows wrong version | Ensure `// @version` and internal `MOD_VERSION` match (both should be `0.3.10` / `0.3.10-electron` for this release). |
+| Script shows wrong version | Ensure `// @version` and internal `MOD_VERSION` match (both should be `0.3.17` / `0.3.17-electron` for this release). |
 
 Open the browser console (F12) and look for `[EEP]` log lines for more detail.
 
@@ -254,9 +251,12 @@ Open the browser console (F12) and look for `[EEP]` log lines for more detail.
 
 | Version | Highlights |
 |---|---|
+| **0.3.17** | Extensions menu icon from GitHub `images/eep-eyes.png`. |
+| **0.3.12** | Removed **Blink**; added **Color: ON/OFF** (preset colors vs look/position only). |
+| **0.3.11** | Fix broken right ECHO eye after R134: wear both eyes with `Refresh=false`, then one `ChatRoomCharacterUpdate`. |
 | **0.3.10** | Settings **Hide: ON/OFF** for chat dropdown auto-close; per-preset **Del** (+ `/eyes delete N`). |
 | **0.3.9** | Preset **reorder**: ↑ / ↓ / ↔ in Extensions; `/eyes swap`, `moveup`, `movedown`. Keep `@version` ≡ `MOD_VERSION`. |
-| **0.3.x** | Eye **packs**, RU/EN UI, chat dropdown with **drag** + adaptive open, **blink** on dropdown load, Layering in saves, GitHub `@updateURL`. |
+| **0.3.x** | Eye **packs**, RU/EN UI, chat dropdown with **drag** + adaptive open, Layering in saves, GitHub `@updateURL`. |
 
 ---
 
@@ -266,6 +266,7 @@ Open the browser console (F12) and look for `[EEP]` log lines for more detail.
 |---|---|
 | `echo-eye-presets.user.js` | Main Tampermonkey / Violentmonkey script |
 | `echo-eye-presets.electron.user.js` | Electron Bondage Club variant (runtime SDK load) |
+| `images/eep-eyes.png` | Extensions menu icon |
 | `README.md` | This documentation |
 
 ---
@@ -285,4 +286,4 @@ Open the browser console (F12) and look for `[EEP]` log lines for more detail.
 3. Confirm ECHO eyes are available in-game.  
 4. Open **Extensions → Echo Eye Presets**, create a pack, save a few looks.  
 5. In chat, use the **E** button (or `/eyes eyeload1`) to switch.  
-6. Optionally enable Blink and tune the delay (e.g. `50`–`200` ms).
+6. Optionally set **Color: OFF** if you only want to switch look/position and keep your current eye colors.
