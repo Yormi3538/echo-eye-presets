@@ -1,11 +1,14 @@
 // ==UserScript==
 // @name         Echo Eye Presets
 // @namespace    https://www.bondageprojects.com/
-// @version      0.3.17-electron
+// @version      0.3.18-electron
 // @description  Echo eye packs for Electron Bondage Club (no Tampermonkey @require)
 // @author       local
 // @match        https://*.bondageprojects.elementfx.com/R*/*
 // @match        https://*.bondage-europe.com/R*/*
+// @match        https://bondageeurope.com/R*/*
+// @match        https://www.bondageeurope.com/R*/*
+// @match        https://*.bondageeurope.com/R*/*
 // @match        https://*.bondageprojects.com/R*/*
 // @match        https://*.bondage-asia.com/club/R*
 // @match        http://localhost:*/*
@@ -31,7 +34,7 @@
 
   var MOD_NAME = "Echo Eye Presets";
   var MOD_SHORT = "EEP";
-  var MOD_VERSION = "0.3.17-electron";
+  var MOD_VERSION = "0.3.18-electron";
   var EXT_KEY = "EchoEyePresets";
   var CMD_TAG = "eyes";
   /** Extensions menu button icon (GitHub). */
