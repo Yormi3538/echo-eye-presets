@@ -4,8 +4,7 @@ A Bondage Club userscript that saves and loads **ECHO Clothing Ext** eye looks (
 
 **Current version:** `0.3.19`  
 **Chat command:** `/eyes`  
-**Settings path:** Preferences → Extensions → **Echo Eye Presets**  
-**Extensions icon:** [`images/eep-eyes.png`](https://raw.githubusercontent.com/yormi3538/echo-eye-presets/main/images/eep-eyes.png)
+**Settings path:** Preferences → Extensions → **Echo Eye Presets**
 
 ---
 
