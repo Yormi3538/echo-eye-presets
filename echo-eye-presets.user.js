@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name         Echo Eye Presets
 // @namespace    https://www.bondageprojects.com/
-// @version      0.3.17
+// @version      0.3.18
 // @description  Save/load ECHO eye packs with Extensions menu, color toggle and chat buttons
 // @author       local
 // @match        https://bondageprojects.elementfx.com/*
 // @match        https://www.bondageprojects.elementfx.com/*
 // @match        https://bondage-europe.com/*
 // @match        https://www.bondage-europe.com/*
+// @match        https://bondageeurope.com/*
+// @match        https://www.bondageeurope.com/*
 // @match        https://www.bondage-asia.com/*
 // @require      https://cdn.jsdelivr.net/npm/bondage-club-mod-sdk@1.2.0/dist/bcmodsdk.js
 // @run-at       document-end
@@ -34,7 +36,7 @@
 
   var MOD_NAME = "Echo Eye Presets";
   var MOD_SHORT = "EEP";
-  var MOD_VERSION = "0.3.17";
+  var MOD_VERSION = "0.3.18";
   var EXT_KEY = "EchoEyePresets";
   var CMD_TAG = "eyes";
   /** Extensions menu button icon (GitHub). */
