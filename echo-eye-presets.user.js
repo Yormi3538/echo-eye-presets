@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Echo Eye Presets
 // @namespace    https://www.bondageprojects.com/
-// @version      0.3.18
+// @version      0.3.19
 // @description  Save/load ECHO eye packs with Extensions menu, color toggle and chat buttons
 // @author       local
 // @match        https://bondageprojects.elementfx.com/*
@@ -22,8 +22,9 @@
 /* global Player, ServerIsConnected, ServerSocket, ServerPlayerExtensionSettingsSync,
           AssetGroupGet, AssetGet, InventoryGet, InventoryWear, InventoryRemove,
           CharacterAppearanceSetItem, CharacterRefresh, CharacterLoadCanvas,
-          ServerPlayerAppearanceSync,
+          ServerPlayerAppearanceSync, CharacterSetFacialExpression,
           ChatRoomCharacterItemUpdate, ChatRoomCharacterUpdate,
+          ChatRoomCharacterExpressionUpdate,
           ChatRoomSendLocal, CommandCombine, ElementValue, CurrentScreen,
           DrawButton, DrawText, DrawCharacter,
           MouseX, MouseY, MouseIn, MainCanvas,
@@ -36,7 +37,7 @@
 
   var MOD_NAME = "Echo Eye Presets";
   var MOD_SHORT = "EEP";
-  var MOD_VERSION = "0.3.18";
+  var MOD_VERSION = "0.3.19";
   var EXT_KEY = "EchoEyePresets";
   var CMD_TAG = "eyes";
   /** Extensions menu button icon (GitHub). */
@@ -269,6 +270,7 @@
   };
 
   var prefStatus = "";
+  var expressionSyncTimer = null;
   var prefPage = 0;
 
   function getLang() {
@@ -554,6 +556,16 @@
     return cloneJson(color);
   }
 
+  function sanitizeEyeProperty(property) {
+    var prop = property ? cloneJson(property) : {};
+    if (!prop || typeof prop !== "object") return {};
+    // Facial lid state belongs on Eyes/Eyes2, not ECHO Luzi slots
+    if (Object.prototype.hasOwnProperty.call(prop, "Expression")) {
+      delete prop.Expression;
+    }
+    return prop;
+  }
+
   function snapshotEye(groupName) {
     var item = InventoryGet(Player, groupName);
     if (!item || !item.Asset || !item.Asset.Name) return null;
@@ -561,7 +573,7 @@
       name: item.Asset.Name,
       color: cloneColor(item.Color),
       description: item.Asset.Description || item.Asset.Name,
-      property: cloneJson(item.Property) || {},
+      property: sanitizeEyeProperty(item.Property),
     };
   }
 
@@ -712,16 +724,64 @@
       item = InventoryWear(Player, slot.name, groupName, color, null, null, null, false);
     }
     if (item) {
-      item.Property = slot.property ? cloneJson(slot.property) : {};
+      item.Property = sanitizeEyeProperty(slot.property);
       if (applyColor === false) {
         item.Color = color;
       }
     }
   }
 
+  function readFacialExpression(group) {
+    try {
+      var item = InventoryGet(Player, group);
+      if (item && item.Property && typeof item.Property.Expression === "string") {
+        if (item.Property.Expression) return item.Property.Expression;
+      }
+    } catch (e) {
+      /* ignore */
+    }
+    return null;
+  }
+
   /**
-   * Redraw once, then push both eyes together.
-   * light=true: room item/appearance sync without forcing a DB appearance write.
+   * Push Eyes/Eyes2 expression to the room without a full appearance rewrite.
+   * Fixes desync where lids look open locally but Closed for others after room rejoin.
+   */
+  function syncFacialEyeExpression() {
+    if (CurrentScreen !== "ChatRoom" || !Player) return;
+    if (typeof ChatRoomCharacterExpressionUpdate === "function") {
+      try {
+        ChatRoomCharacterExpressionUpdate(Player, "Eyes");
+        ChatRoomCharacterExpressionUpdate(Player, "Eyes2");
+        return;
+      } catch (e) {
+        /* fall through */
+      }
+    }
+    if (typeof CharacterSetFacialExpression === "function") {
+      var eyes = readFacialExpression("Eyes");
+      var eyes2 = readFacialExpression("Eyes2");
+      // Eyes1 avoids auto-mirroring to Eyes2 inside CharacterSetFacialExpression
+      CharacterSetFacialExpression(Player, "Eyes1", eyes);
+      CharacterSetFacialExpression(Player, "Eyes2", eyes2);
+    }
+  }
+
+  function scheduleFacialEyeSync(delayMs) {
+    if (expressionSyncTimer) {
+      clearTimeout(expressionSyncTimer);
+      expressionSyncTimer = null;
+    }
+    expressionSyncTimer = setTimeout(function () {
+      expressionSyncTimer = null;
+      syncFacialEyeExpression();
+    }, typeof delayMs === "number" ? delayMs : 150);
+  }
+
+  /**
+   * Redraw once, then push both ECHO eye items (not a full CharacterUpdate —
+   * full updates were re-broadcasting a stale Eyes Expression=Closed to the room).
+   * light=true: room item sync without forcing a DB appearance write.
    */
   function refreshEyes(light) {
     if (typeof CharacterRefresh === "function") {
@@ -731,15 +791,15 @@
     }
 
     if (CurrentScreen === "ChatRoom") {
-      // One full appearance packet = both Luzi slots in the same update
-      if (typeof ChatRoomCharacterUpdate === "function") {
-        ChatRoomCharacterUpdate(Player);
-      } else if (typeof ChatRoomCharacterItemUpdate === "function") {
+      if (typeof ChatRoomCharacterItemUpdate === "function") {
         var i;
         for (i = 0; i < EYE_GROUPS.length; i++) {
           ChatRoomCharacterItemUpdate(Player, EYE_GROUPS[i]);
         }
+      } else if (typeof ChatRoomCharacterUpdate === "function") {
+        ChatRoomCharacterUpdate(Player);
       }
+      scheduleFacialEyeSync(50);
       if (!light && typeof ServerPlayerAppearanceSync === "function") {
         ServerPlayerAppearanceSync();
       }
@@ -753,9 +813,17 @@
 
   function applyPresetEyes(preset, light, applyColor) {
     var useColor = applyColor !== false;
+    var prevEyes = readFacialExpression("Eyes");
+    var prevEyes2 = readFacialExpression("Eyes2");
     applyEye(EYE_LEFT, preset.left, useColor);
     applyEye(EYE_RIGHT, preset.right, useColor);
     refreshEyes(!!light);
+    // Restore lids if an asset ExpressionTrigger closed them during wear
+    if (typeof CharacterSetFacialExpression === "function") {
+      CharacterSetFacialExpression(Player, "Eyes1", prevEyes);
+      CharacterSetFacialExpression(Player, "Eyes2", prevEyes2);
+    }
+    scheduleFacialEyeSync(80);
   }
 
   function notify(msg, asHtml) {
@@ -1387,6 +1455,28 @@
       }
       return next(args);
     });
+
+    // After room sync / rejoin, re-push lid expression so others match local state
+    if (typeof modApi.hookFunction === "function") {
+      try {
+        modApi.hookFunction("ChatRoomSync", 5, function (args, next) {
+          var ret = next(args);
+          scheduleFacialEyeSync(200);
+          return ret;
+        });
+      } catch (eSync) {
+        /* older clients may not expose ChatRoomSync */
+      }
+      try {
+        modApi.hookFunction("ChatRoomSyncSingle", 5, function (args, next) {
+          var ret = next(args);
+          scheduleFacialEyeSync(200);
+          return ret;
+        });
+      } catch (eSingle) {
+        /* optional */
+      }
+    }
   }
 
   function registerCommand() {
